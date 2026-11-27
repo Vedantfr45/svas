@@ -259,31 +259,44 @@ COMMUNICATION RULES:
   ];
 
   let lastError: any = null;
+  const chatModelBudgetsMs: Record<string, number> = {
+    'gemini-3-flash-preview': 10000,
+    'gemini-3.1-flash-lite': 8000,
+    'gemini-3.8-flash': 7000,
+  };
 
   for (const model of CANDIDATE_MODELS) {
+    const budgetMs = chatModelBudgetsMs[model] ?? 9000;
+    const t0 = Date.now();
     try {
-      console.log(`[Gemini API] Requesting chat reply with model: ${model}`);
-      const response = await client.models.generateContent({
-        model,
-        contents,
-        config: {
-          temperature: 0.3,
-          maxOutputTokens: 600,
-          thinkingConfig: {
-            thinkingLevel: ThinkingLevel.MINIMAL,
+      console.log(`[Gemini API] Requesting chat reply with model: ${model} (budget ${budgetMs}ms)`);
+      const response = await Promise.race([
+        client.models.generateContent({
+          model,
+          contents,
+          config: {
+            temperature: 0.3,
+            maxOutputTokens: 600,
+            thinkingConfig: {
+              thinkingLevel: ThinkingLevel.MINIMAL,
+            },
           },
-        },
-      });
+        }),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error(`Chat model ${model} timed out after ${budgetMs}ms`)), budgetMs)
+        ),
+      ]);
 
       if (response.text) {
-        console.log(`[Gemini API] ✅ Successfully received chat reply with model: ${model}`);
+        console.log(`[Gemini API] ✅ Received chat reply with ${model} in ${Date.now() - t0}ms`);
         return response.text;
       }
+      throw new Error(`Empty chat response from Gemini model ${model}`);
     } catch (err: any) {
       lastError = err;
       const status = err?.status || err?.statusCode || 'UNKNOWN';
       const msg = err?.message || String(err);
-      console.error(`[Gemini Error] Chat Model: ${model} failed | Status: ${status} | Error: ${msg}`);
+      console.error(`[Gemini Error] Chat Model: ${model} failed in ${Date.now() - t0}ms | Status: ${status} | Error: ${msg}`);
     }
   }
 

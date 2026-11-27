@@ -30,7 +30,7 @@ export async function POST(req: NextRequest) {
     const { message, history, profile, current } = parseResult.data;
 
     const timeoutPromise = new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error('Chat generation timeout after 20s')), 20000)
+      setTimeout(() => reject(new Error('Chat generation timeout after 25s')), 25000)
     );
 
     try {
