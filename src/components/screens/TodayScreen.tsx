@@ -11,6 +11,7 @@ import { AqiBoxHero } from '../ui/AqiBoxHero';
 import { getHouseholdHealthAdvisory } from '@/lib/aqi';
 import { simulateWhatIfComparison } from '@/lib/impact';
 import { Sparkles, ArrowRight } from 'lucide-react';
+import { SafeMarkdown } from '@/components/ui/SafeMarkdown';
 
 interface TodayScreenProps {
   profile: UserProfile | null;
@@ -138,9 +139,10 @@ export function TodayScreen({
               <h2 className="text-lg font-normal text-white leading-snug tracking-tight">
                 {advisory.headline}
               </h2>
-              <p className="text-xs font-light text-zinc-400 leading-relaxed">
-                {advisory.advisory}
-              </p>
+              <SafeMarkdown
+                content={advisory.advisory}
+                className="text-xs font-light text-zinc-400 leading-relaxed"
+              />
             </div>
 
             {advisory.vulnerabilityWarning && (
@@ -148,9 +150,10 @@ export function TodayScreen({
                 <span className="text-xs font-normal text-amber-300 block">
                   Household alert
                 </span>
-                <p className="text-xs font-light text-zinc-200 leading-relaxed">
-                  {advisory.vulnerabilityWarning}
-                </p>
+                <SafeMarkdown
+                  content={advisory.vulnerabilityWarning}
+                  className="text-xs font-light text-zinc-200 leading-relaxed"
+                />
               </div>
             )}
           </div>

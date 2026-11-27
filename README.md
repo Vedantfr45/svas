@@ -1,137 +1,118 @@
 # SVAS — Smog & Vāyu Advisory System
 
-> **SVAS** (श्वास · *Every breath, planned*) comes from the Sanskrit word **śvāsa**, meaning *"breath"*.
+> **श्वास · Every breath, planned.**  
+> Hyper-local air quality intelligence, personal PM2.5 exposure modeling, and severity-scaled daily mitigation plans.
 
-An evidence-based, high-craft GenAI assistant engineered to help families and urban communities across Indian metropolitan areas (Delhi-NCR, Mumbai, Kolkata, Lucknow, Patna, Kanpur, etc.) safely navigate severe winter smog and atmospheric temperature inversions.
-
-Built with **Next.js 15 (App Router, Strict TypeScript)**, **Tailwind CSS**, **@google/genai SDK**, and real-time atmospheric data from the **Open-Meteo Air Quality API**, ready for one-click deployment to **Google Cloud Run**.
-
----
-
-## 🌫️ Problem Context
-
-During North Indian winter months (November to February), meteorological **temperature inversions** trap surface emissions—vehicular exhaust, industrial pollutants, biomass/solid fuel burning, and crop residue smoke—close to the ground. Cold air pools near the surface under a layer of warmer air, preventing atmospheric dispersion and causing hazardous particulate matter (PM2.5 and PM10) concentrations to skyrocket past 300–600 µg/m³ (20x to 40x WHO limits).
-
-Commercial solutions often sell expensive purifiers or propagate unscientific myths. **SVAS** provides:
-1. **Dynamic Diurnal Guidance**: Pinpointing the brief midday solar ventilation window (typically 12:30 PM – 3:00 PM) when ground smoke dilutes, versus toxic overnight/morning inversion peaks (10:00 PM – 9:30 AM).
-2. **Clinical Evidence-Based Interventions**: DIY Corsi-Rosenthal / Box fan + MERV-13 filters, wet microfiber mopping, draft sealing, and absolute avoidance of indoor combustion (agarbatti, mosquito coils).
-3. **Rigorous Myth Debunking**: Refuting the popular myth that houseplants clean smog in real-world living spaces.
-4. **Household-Specific Personalization**: Tailored protocols for children, elderly members, asthma/heart patients, and pregnant mothers.
+**Live Demo:** [https://svas-1002036866076.asia-south1.run.app](https://svas-1002036866076.asia-south1.run.app)
 
 ---
 
-## 🏗️ Architecture & Technology Stack
+## Why "SVAS"?
 
-- **Framework**: Next.js 15.1 (App Router, React 19, Strict TypeScript)
-- **Styling**: Tailwind CSS with dynamic atmospheric AQI tints, custom typography (Cormorant Garamond display serif + Inter clean sans + JetBrains Mono for metrics), and zero emoji icons.
-- **AI SDK**: `@google/genai` (v3.6.1) utilizing the latest verified Gemini Flash model (`gemini-3.8-flash` with fallback to `gemini-2.5-flash`).
-- **Air Quality & Geocoding**: Open-Meteo Air Quality API (48-hour hourly PM2.5, PM10, NO2, O3, US AQI) & Open-Meteo Geocoding API + HTML5 Geolocation.
-- **Dual AQI Standards**:
-  - **India CPCB NAQI**: Central Pollution Control Board standard calculated via piecewise linear sub-index interpolation of PM2.5 and PM10 (*Good, Satisfactory, Moderate, Poor, Very Poor, Severe*).
-  - **US EPA AQI**: Standard index for international comparison.
-- **Resilience**: In-memory sliding-window rate limiting, 12s request timeouts, Zod schema validation, and deterministic rule-based fallback day planner.
-- **Unit Testing**: Vitest test suites covering NAQI calculations, impact equations, and API schemas.
-- **Deployment**: Google Cloud Run with multi-stage `Dockerfile` (`standalone` output, non-root user `nextjs`, port 8080).
+**SVAS** comes from the Sanskrit word ***śvāsa*** (*श्वास*), meaning **"breath."**  
+Air pollution is experienced hour by hour, micro-environment by micro-environment — not as a single city-wide number. SVAS translates live atmospheric telemetry into actionable, time-blocked decisions for every breath your household takes.
 
 ---
 
-## 🤖 Google Services & AI Implementation
+## Problem Statement (PromptWars Challenge 6)
 
-### 1. Google Gemini Flash (`@google/genai`)
-- **Server-Side Security**: All Gemini calls run strictly within Next.js Node.js server routes (`/api/plan` and `/api/chat`). `process.env.GEMINI_API_KEY` is never leaked to the client bundle.
-- **Model Resolution**: Automatically uses the latest available Flash model (`gemini-3.8-flash`, configurable via `process.env.GEMINI_MODEL`).
-- **Structured JSON Output (`/api/plan`)**: Uses Gemini's `responseSchema` with `@google/genai`'s `Type.OBJECT` and `Type.ARRAY` to guarantee structured data:
-  - `routine`: Chronological day schedule based on the real 48-hour forecast curve.
-  - `indoorHacks`: Evidence-based indoor interventions.
-  - `swaps`: Low-emission commute, heating, and cooking alternatives.
-  - Every item specifies: `why` (1 line), `impact` (quantitative estimate), `protects` (who benefits most), and `effort` / `cost`.
-- **Multilingual Context-Aware Chat (`/api/chat`)**: Provides short, direct advice natively matching the user's preferred language (**English**, **Hindi / हिंदी**, **Marathi / मराठी**).
-- **Clinical Rule-Based Fallback**: If the Gemini API call encounters a network timeout, quota limit, or offline state, the server automatically generates a deterministic clinical plan based on atmospheric science rules.
+Urban residents across India face extreme seasonal and diurnal swings in particulate pollution (PM2.5, PM10, NO₂, O₃), yet most AQI apps stop at showing a raw index. People still do not know:
+- **When** the cleanest ventilation window occurs over the next 24–48 hours in local time.
+- **How** daily habits (commute mode, cooking fuel, N95 usage, DIY air filtration, wet mopping) quantitatively change their personal inhaled PM2.5 dose (µg/day) and household CO₂ footprint.
+- **What** to actually do right now based on household vulnerability (children, elderly, respiratory sensitivity) and whether the air is *Good* (open windows, exercise outdoors) or *Very Poor / Severe* (seal gaps, filter air, reschedule transit).
+
+SVAS solves this by combining live local-timezone atmospheric forecasts, a micro-environment exposure engine, severity-scaled Gemini AI planning, and a multilingual advisory assistant.
 
 ---
 
-## 📱 Application Screens
+## Screenshots
 
-1. **Onboarding / Profile Wizard**:
-   - Location: Search Indian cities or detect via browser GPS.
-   - Household: Flag children (&lt;12), elderly (60+), asthma/heart patients, pregnancy, and total count.
-   - Commute: Mode (Two-wheeler, Metro, Bus, Car, WFH) and distance.
-   - Cooking & Heating: LPG, Piped gas, Induction, Chulha; Electric heating vs. Angithi/coal.
-   - Housing & Budget: Floor level, air purifier ownership (y/n), monthly budget, and preferred language.
-   - Stored in browser `localStorage`.
-2. **Screen 1: Today**:
-   - Massive serif display AQI number with dual CPCB NAQI and US AQI badges.
-   - Plain-language health assessment tailored to the household's vulnerabilities.
-   - 48-hour interactive SVG chart of atmospheric inversion curve with scrub inspection.
-   - Time-blocked day protocol with actionable recommendations.
-3. **Screen 2: Hacks & Swaps**:
-   - Evidence-based DIY cards with quantified impact percentages and cost estimates.
-   - Dedicated **Debunked Myths** section explaining why houseplants and dry brooms fail.
-4. **Screen 3: Ask SVAS**:
-   - Conversational AI chat with quick prompt pills.
-   - Multilingual responses in English, Hindi, and Marathi.
-5. **Screen 4: My Impact**:
-   - Interactive checklist of daily actions taken.
-   - Live calculations of **weekly PM2.5 inhaled exposure avoided** (µg) and **$CO_2$ emissions prevented** (kg).
-   - Equivalency metrics (cigarettes spared, car-km emissions averted).
+### Today View — Severe / Very Poor Smog (Delhi) vs. Clean Air (Bengaluru)
+| Delhi (Very Poor · CPCB 351) | Bengaluru (Good · CPCB 29) |
+| --- | --- |
+| ![SVAS Delhi Today Hero](docs/screenshots/delhi-today.png) | ![SVAS Bengaluru Today Hero](docs/screenshots/bengaluru-today.png) |
+
+### What-If Exposure Simulator & Ask SVAS Assistant
+| "What-If" Smog Simulator | Ask SVAS Multilingual Assistant |
+| --- | --- |
+| ![SVAS What-If Simulator](docs/screenshots/what-if-simulator.png) | ![Ask SVAS Chat](docs/screenshots/ask-svas-chat.png) |
 
 ---
 
-## 🚀 Getting Started
+## Features
 
-### Prerequisites
-- Node.js 20+ installed
-- A Google Gemini API Key from [Google AI Studio](https://aistudio.google.com/)
+- **Live 48-Hour Forecast (India CPCB NAQI + US AQI):** Real-time PM2.5, PM10, NO₂, O₃, US AQI, and India CPCB National Air Quality Index (`Good` through `Severe`), aligned to the user's local timezone with an interactive 48h wave starting at the current hour and automatic **Cleanest Hour** detection across the next 24 hours.
+- **Gemini Time-Blocked Plan Scaled to Severity:** Personalized 4-block daily routine generated by Gemini and strictly calibrated to CPCB severity — encouraging outdoor activity and ventilation on *Good/Satisfactory* days while recommending targeted sealing, filtration, and N95 protection on *Poor/Very Poor/Severe* days.
+- **Indoor Hacks & Low-Emission Swaps with Quantified Impact:** Actionable indoor PM2.5 reduction hacks (e.g., DIY MERV-13 box fan, wet microfiber mopping, damp-towel gap sealing) and commute/cooking swaps with daily µg PM2.5 and kg CO₂ savings.
+- **"What-If" Exposure Simulator:** Interactive micro-environment exposure calculator (outdoor, commute, and indoor infiltration + indoor sources) starting from the user's baseline habits to compare daily inhaled PM2.5 (µg/day), cigarette-equivalent exposure spared, and CO₂ emissions.
+- **Multilingual Chat (`EN` / `HI` / `MR`):** Context-aware *Ask SVAS* assistant supporting English, Hindi, and Marathi with safe Markdown rendering and forecast-grounded answers.
+- **My Impact Tracker:** Logs completed hacks and swaps in `localStorage` (`svas_*` keys) to track cumulative µg PM2.5 avoided and CO₂ reduced.
+- **Share Advisory:** One-click native share / clipboard copy of a concise, city-specific air quality summary.
+- **Interactive Demo Guide:** Built-in spotlight walkthrough highlighting each core feature on the live interface.
 
-### 1. Clone & Install Dependencies
+---
+
+## Architecture
+
+- **Frontend & API Routes:** Next.js 15 (App Router, React 19, TypeScript, Tailwind CSS) packaged as a standalone Docker container on **Google Cloud Run**.
+- **Atmospheric Telemetry:** Server-side `/api/air-quality` route fetching hourly PM2.5, PM10, NO₂, O₃, and US AQI from **Open-Meteo** with local timezone alignment (`timezone=auto`) and computing India CPCB NAQI sub-indices.
+- **AI Planning & Chat:** Server-side `/api/plan` and `/api/chat` routes powered by **`@google/genai`** with `GEMINI_API_KEY` kept strictly on the server, low-latency thinking budgets, structured JSON schema validation (`zod`), and model fallback.
+- **Rule-Based Fallback:** Deterministic CPCB-calibrated plan and chat fallbacks ensure the app remains responsive and accurate even if the upstream AI service times out or is offline.
+
+---
+
+## Google Services Used
+
+- **Gemini API** (`@google/genai`) — severity-scaled daily routine planning, hacks/swaps generation, and multilingual Q&A
+- **Google Cloud Run** — serverless container hosting in `asia-south1`
+- **Google Cloud Build** — automated container builds from source
+- **Google Artifact Registry** — container image storage
+- **Google Antigravity** — agentic development, verification, and deployment workflow
+
+---
+
+## Local Setup
+
+1. **Install dependencies:**
+   ```bash
+   npm install
+   ```
+
+2. **Configure environment variables:**  
+   Create `.env.local` in the project root:
+   ```env
+   GEMINI_API_KEY=your_gemini_api_key_here
+   ```
+
+3. **Start the development server:**
+   ```bash
+   npm run dev
+   ```
+   Open [http://localhost:3000](http://localhost:3000) in your browser.
+
+---
+
+## Testing
+
+Run TypeScript type-checking and the Vitest unit test suite:
+
 ```bash
-git clone https://github.com/your-username/svas.git
-cd svas
-npm install
+npx tsc --noEmit
+npm test
 ```
 
-### 2. Configure Environment Variables
-Create a `.env.local` file in the root directory:
-```env
-GEMINI_API_KEY=your_gemini_api_key_here
-# Optional: override model (defaults to gemini-3.8-flash)
-GEMINI_MODEL=gemini-3.8-flash
-```
-
-### 3. Run Development Server
-```bash
-npm run dev
-```
-Open [http://localhost:3000](http://localhost:3000) in your browser.
-
-### 4. Run Unit Tests
-```bash
-npm run test
-```
+> **Note:** Live Gemini integration tests in `tests/gemini-live.test.ts` automatically skip in offline/sandboxed environments without network access or `GEMINI_API_KEY`.
 
 ---
 
-## 🐳 Google Cloud Run Deployment
+## Accessibility Notes
 
-SVAS includes an optimized multi-stage `Dockerfile` creating a lightweight Alpine Linux container with Next.js `standalone` output.
-
-### Deploy with Google Cloud CLI:
-```bash
-# 1. Build and push image to Google Artifact Registry
-gcloud builds submit --tag gcr.io/YOUR_PROJECT_ID/svas:latest
-
-# 2. Deploy container to Cloud Run
-gcloud run deploy svas \
-  --image gcr.io/YOUR_PROJECT_ID/svas:latest \
-  --platform managed \
-  --region asia-south1 \
-  --allow-unauthenticated \
-  --set-env-vars GEMINI_API_KEY="YOUR_GEMINI_API_KEY" \
-  --port 8080
-```
+- Interactive header controls (city selector, Demo guide trigger, live status pill) and navigation tabs are semantic `<button>` elements with explicit `aria-label` attributes and visible `focus-visible` rings.
+- Forecast charts, status badges, and modals maintain readable contrast over dynamic sky canvases and use `tabular-nums` for aligned numeric telemetry.
+- Markdown responses in *Ask SVAS* and household advisories are parsed into semantic React elements (`<strong>`, `<em>`, `<ul>`, `<ol>`, `<code>`) without `dangerouslySetInnerHTML`.
 
 ---
 
-## ⚖️ Medical Disclaimer
+## Medical Disclaimer
 
-> **Public Health & Medical Disclaimer**: SVAS provides air quality risk mitigation, atmospheric data analysis, and environmental advice based on atmospheric physics and published public health literature. It does not provide medical diagnosis, prescription, or clinical treatment. If you or family members experience severe breathing difficulties, chest pain, persistent coughing, or acute wheezing, seek immediate medical attention from a certified healthcare physician or emergency care facility.
+SVAS provides atmospheric data analysis and smog mitigation strategies based on public health and environmental literature. It is **not** personal medical diagnosis, treatment, or clinical advice. If you or family members experience acute chest tightness, wheezing, severe coughing, or breathlessness, seek immediate evaluation from a certified medical professional.

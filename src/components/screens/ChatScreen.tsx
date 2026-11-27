@@ -4,6 +4,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { UserProfile, CurrentAirData, ChatMessage } from '@/types';
 import { Send, Bot, User } from 'lucide-react';
 import { getCpcbAccent } from '@/lib/aqi';
+import { SafeMarkdown } from '@/components/ui/SafeMarkdown';
 
 interface ChatScreenProps {
   profile: UserProfile | null;
@@ -149,7 +150,11 @@ export function ChatScreen({ profile, currentAir, initialPrompt, onPromptConsume
                   isUser ? 'bg-white/[0.08] text-white' : 'text-zinc-200'
                 }`}
               >
-                <div className="whitespace-pre-wrap">{m.content}</div>
+                {isUser ? (
+                  <div className="whitespace-pre-wrap">{m.content}</div>
+                ) : (
+                  <SafeMarkdown content={m.content} />
+                )}
               </div>
             </div>
           );
