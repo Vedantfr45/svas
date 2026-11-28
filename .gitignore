@@ -15,6 +15,9 @@ out/
 # Testing & coverage
 coverage/
 
+# TypeScript incremental cache
+*.tsbuildinfo
+
 # Logs & OS files
 *.log
 npm-debug.log*

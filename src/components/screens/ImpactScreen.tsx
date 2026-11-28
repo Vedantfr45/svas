@@ -118,8 +118,13 @@ export function ImpactScreen({ actions, onToggleAction, onResetActions }: Impact
               <div className="flex items-center gap-3.5 flex-1 min-w-0 pr-4">
                 <button
                   type="button"
-                  aria-checked={action.completed}
                   role="checkbox"
+                  aria-checked={action.completed}
+                  aria-label={
+                    action.completed
+                      ? `Mark "${action.title}" as not done`
+                      : `Mark "${action.title}" as done`
+                  }
                   className={`h-6 w-6 rounded-full flex items-center justify-center shrink-0 border transition-colors ${
                     action.completed
                       ? 'bg-emerald-500/80 border-emerald-400 text-white'
