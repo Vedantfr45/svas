@@ -61,6 +61,93 @@ SVAS solves this by combining live local-timezone atmospheric forecasts, a micro
 
 ---
 
+## Approach & Logic
+
+SVAS converts raw atmospheric telemetry and household context into actionable decisions through a four-stage pipeline:
+
+1. **Context Ingestion:** The household profile (`city`, coordinates, vulnerable members, commute mode/distance, cooking/heating fuel, purifier ownership, and language) is combined with 48-hour local-timezone Open-Meteo telemetry aligned to the current hour.
+2. **Severity Tiering:** India CPCB NAQI sub-indices are computed from PM2.5 and PM10 breakpoints (`Good`, `Satisfactory`, `Moderate`, `Poor`, `Very Poor`, `Severe`) alongside US AQI and the 24-hour **Cleanest Window** (`analyzeForecastWindows`).
+3. **Severity-Scaled Decisioning:**
+   - **Good / Satisfactory:** Encourages natural cross-ventilation and outdoor play; suppresses unnecessary sealing/masking alerts unless upcoming hours spike.
+   - **Moderate:** Advises midday airing and targeted traffic precautions for vulnerable members.
+   - **Poor / Very Poor / Severe:** Activates full smog protection (draft sealing, N95/N99 transit masks, DIY MERV-13 / HEPA filtration, wet mopping).
+4. **Structured AI + Resilient Fallback:** `/api/plan` requests a `zod`-validated 4-block IST schedule, 4 indoor hacks, and 3 swaps from Gemini with per-model timeout budgets (`gemini-3-flash-preview` -> `gemini-3.1-flash-lite` -> `gemini-3.8-flash`), falling back transparently to `generateRuleBasedPlan` or `generateOfflineChatReply` if upstream models are unavailable.
+
+---
+
+## How It Works
+
+```mermaid
+flowchart LR
+  UI["Next.js Client (Hooks & Screens)"] -->|"GET /api/air-quality"| AQ["/api/air-quality"]
+  AQ -->|"timezone=auto (48h hourly)"| OM["Open-Meteo Air Quality API"]
+  OM -->|"CPCB NAQI + US AQI"| UI
+
+  UI -->|"POST /api/plan (24h forecast + profile)"| PLAN["/api/plan"]
+  PLAN -->|"Zod validation + rate limit"| GEM["Gemini Flash (@google/genai)"]
+  GEM -->|"Structured JSON"| UI
+  PLAN -.->|"On timeout / error"| FB["Rule-Based Fallback Planner"]
+  FB --> UI
+
+  UI -->|"POST /api/chat (query + history)"| CHAT["/api/chat"]
+  CHAT --> GEM
+  CHAT -.->|"On timeout / error"| OFB["Offline Chat Fallback"]
+  OFB --> UI
+```
+
+---
+
+## Assumptions
+
+- **Atmospheric Data:** Hourly PM2.5, PM10, NO₂, O₃, and US AQI values come from Open-Meteo's global atmospheric model (`timezone=auto`), which may differ slightly from hyper-local ground monitors.
+- **AQI Formulas:** India CPCB NAQI uses linear piecewise interpolation over official PM2.5 and PM10 breakpoints (capped at 600); US AQI values come directly from Open-Meteo.
+- **Exposure & Impact Math:** Daily inhaled PM2.5 dose (µg/day) uses micro-environment breathing rates (`0.75 m³/hr` commute, `0.8 m³/hr` outdoor, `0.55 m³/hr` indoor), indoor infiltration factors (`0.65` unfiltered, `0.22` with HEPA/DIY box fan, `0.50` workplace), dry-sweeping resuspension (`+0.18 × ambient`), and `22 µg/day ≈ 1 cigarette` equivalence.
+- **AI Quotas:** Designed for Gemini API free-tier rate limits with in-memory sliding-window rate limiting (`15 req/min` plan, `25 req/min` chat) and 6-hour city-keyed client plan caching.
+- **Privacy & Storage:** No login or backend database is used; user profiles, completed actions, and cached plans remain strictly in browser `localStorage` (`svas_*` keys).
+
+---
+
+## Project Structure
+
+```text
+src/
+├── app/
+│   ├── api/
+│   │   ├── air-quality/route.ts    # Open-Meteo telemetry + CPCB NAQI
+│   │   ├── chat/route.ts           # Gemini chat + offline fallback
+│   │   ├── geocode/route.ts        # City search & Indian presets
+│   │   └── plan/route.ts           # Structured Gemini plan + fallback
+│   ├── layout.tsx                  # Root layout & metadata
+│   └── page.tsx                    # Composed application shell
+├── components/
+│   ├── screens/                    # TodayScreen, TodayWhatIfCard, SimulatorScreen, SimulatorResultsPanel, HacksScreen, ChatScreen, ImpactScreen
+│   ├── ui/                         # AqiBoxHero, ForecastWaveStrip, SmogSkyCanvas, DemoTourModal, SafeMarkdown, MedicalDisclaimer
+│   ├── Header.tsx
+│   ├── Navigation.tsx
+│   └── OnboardingModal.tsx         # + OnboardingLocationSection, OnboardingHomeDetails
+├── hooks/                          # useProfile, useAirQuality, usePlan, useChat, usePlanCache
+├── lib/                            # aqi, aqi-theme, impact, gemini, offline-chat, fallback-planner, open-meteo, constants, logger, api-result, schemas, share, markdown, rate-limit
+└── types/index.ts                  # Shared TypeScript interfaces
+tests/                              # Vitest unit, API route, hook logic, and vitest-axe accessibility tests
+docs/screenshots/                   # Live 1440px UI screenshots
+```
+
+---
+
+## Scripts
+
+| Script | Description |
+| --- | --- |
+| `npm run dev` | Start Next.js development server on port 3000 |
+| `npm run build` | Create production Next.js standalone build |
+| `npm run start` | Run production Next.js server |
+| `npm run lint` | Run ESLint (`next/core-web-vitals` + TypeScript) |
+| `npm run format` | Format `src/` and `tests/` with Prettier |
+| `npm run typecheck` | Run `tsc --noEmit` strict type-checking |
+| `npm test` | Run Vitest suite (unit, API routes, hooks, and axe checks) |
+
+---
+
 ## Google Services Used
 
 - **Gemini API** (`@google/genai`) — severity-scaled daily routine planning, hacks/swaps generation, and multilingual Q&A

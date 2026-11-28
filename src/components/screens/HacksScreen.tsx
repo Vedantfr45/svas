@@ -27,15 +27,18 @@ export function HacksScreen({ plan }: HacksScreenProps) {
 
         {/* Filter Tabs */}
         <div className="inline-flex rounded-full bg-white/5 backdrop-blur-xl border border-white/10 p-1 gap-1 overflow-x-auto no-scrollbar">
-          {[
-            { id: 'all', label: 'All' },
-            { id: 'indoor', label: 'Indoor Hacks' },
-            { id: 'swaps', label: 'Low-Emission Swaps' },
-            { id: 'myths', label: 'Debunked Myths' },
-          ].map((tab) => (
+          {(
+            [
+              { id: 'all', label: 'All' },
+              { id: 'indoor', label: 'Indoor Hacks' },
+              { id: 'swaps', label: 'Low-Emission Swaps' },
+              { id: 'myths', label: 'Debunked Myths' },
+            ] as const
+          ).map((tab) => (
             <button
               key={tab.id}
-              onClick={() => setActiveCategory(tab.id as any)}
+              type="button"
+              onClick={() => setActiveCategory(tab.id)}
               className={`rounded-full px-3.5 py-1.5 text-xs transition-colors shrink-0 ${
                 activeCategory === tab.id
                   ? 'bg-white/15 text-white font-normal'

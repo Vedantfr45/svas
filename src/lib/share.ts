@@ -1,4 +1,5 @@
 import { CurrentAirData, UserProfile, Language } from '@/types';
+import { logger } from '@/lib/logger';
 
 /**
  * Generate a short, WhatsApp-ready advisory message in the user's language
@@ -70,9 +71,8 @@ export async function shareAdvisory(payload: {
     try {
       await navigator.share(payload);
       return { shared: true, copied: false };
-    } catch (err: any) {
-      // If user cancelled, don't fallback to clipboard unnecessarily
-      if (err.name === 'AbortError') {
+    } catch (err: unknown) {
+      if (err instanceof Error && err.name === 'AbortError') {
         return { shared: false, copied: false };
       }
     }
@@ -83,8 +83,8 @@ export async function shareAdvisory(payload: {
     try {
       await navigator.clipboard.writeText(payload.text);
       return { shared: false, copied: true };
-    } catch (clipErr) {
-      console.warn('Clipboard write failed:', clipErr);
+    } catch (clipErr: unknown) {
+      logger.warn('Share', 'Clipboard write failed', clipErr);
     }
   }
 

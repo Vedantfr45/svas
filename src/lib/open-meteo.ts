@@ -35,8 +35,17 @@ export async function searchCities(query: string): Promise<CityGeocodeResult[]> 
   try {
     const res = await fetch(url, { headers: { 'User-Agent': 'SVAS-Air-App' } });
     if (!res.ok) throw new Error(`Geocoding HTTP ${res.status}`);
-    const data = await res.json();
-    return (data.results || []).map((item: any) => ({
+    const data = (await res.json()) as {
+      results?: Array<{
+        id: number;
+        name: string;
+        latitude: number;
+        longitude: number;
+        country?: string;
+        admin1?: string;
+      }>;
+    };
+    return (data.results || []).map((item) => ({
       id: item.id,
       name: item.name,
       latitude: item.latitude,

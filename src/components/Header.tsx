@@ -93,6 +93,7 @@ export function Header({
           activeTab={activeTab}
           onChangeTab={onChangeTab}
           cpcbCategory={currentAir?.cpcb_category}
+          ariaLabel="Mobile Navigation"
         />
       </div>
     </header>

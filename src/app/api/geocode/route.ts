@@ -1,10 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { searchCities, POPULAR_INDIAN_CITIES } from '@/lib/open-meteo';
+import { searchCities, POPULAR_INDIAN_CITIES, CityGeocodeResult } from '@/lib/open-meteo';
+import { logger } from '@/lib/logger';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-export async function GET(req: NextRequest) {
+/**
+ * Search Indian/global cities for profile location selection.
+ */
+export async function GET(
+  req: NextRequest
+): Promise<NextResponse<{ results: CityGeocodeResult[] }>> {
   try {
     const { searchParams } = new URL(req.url);
     const q = searchParams.get('q');
@@ -15,8 +21,8 @@ export async function GET(req: NextRequest) {
 
     const results = await searchCities(q);
     return NextResponse.json({ results });
-  } catch (err: any) {
-    console.error('Error in geocoding:', err);
+  } catch (err: unknown) {
+    logger.error('GeocodeAPI', 'Error in geocoding', err);
     return NextResponse.json({ results: POPULAR_INDIAN_CITIES });
   }
 }

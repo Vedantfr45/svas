@@ -11,14 +11,17 @@ interface NavigationProps {
   onChangeTab: (tab: ActiveTab) => void;
   cpcbCategory?: CpcbCategory | null;
   className?: string;
+  ariaLabel?: string;
 }
 
+/** Pill navigation bar for switching between primary SVAS screens. */
 export function Navigation({
   activeTab,
   onChangeTab,
   cpcbCategory,
   className = '',
-}: NavigationProps) {
+  ariaLabel = 'Main Navigation',
+}: NavigationProps): React.ReactElement {
   const accent = getCpcbAccent(cpcbCategory);
 
   const tabs: { id: ActiveTab; label: string }[] = [
@@ -31,7 +34,7 @@ export function Navigation({
 
   return (
     <nav
-      aria-label="Main Navigation"
+      aria-label={ariaLabel}
       className={`inline-flex items-center glass-pill p-1 max-w-full overflow-x-auto no-scrollbar ${className}`}
     >
       <div className="flex items-center gap-0.5 sm:gap-1">

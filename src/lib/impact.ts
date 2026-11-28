@@ -4,37 +4,50 @@ import {
   SimulationScenario,
   SimulationResult,
   SimulationComparison,
-  CommuteMode,
-  CookingFuel,
 } from '@/types';
+import {
+  COMMUTE_CO2_FACTORS_KG,
+  COMMUTE_PM_FACTORS,
+  COOKING_CO2_KG_DAY,
+  COOKING_PM_SPIKE_UG,
+  EXPOSURE_MODEL,
+} from '@/lib/constants';
 
-/**
- * Calculates estimated daily and weekly cumulative PM2.5 avoided and CO2 emissions prevented
- */
-export function calculateImpactMetrics(actions: ActionItem[]) {
+/** Summary of completed vs. total mitigation actions. */
+export interface ImpactMetricsSummary {
+  completedCount: number;
+  totalCount: number;
+  totalPmAvoidedUg: number;
+  totalCo2SavedKg: number;
+  weeklyPmAvoidedUg: number;
+  weeklyCo2SavedKg: number;
+  equivalentCigarettesAvoided: number;
+  carKmEquivalentSaved: number;
+}
+
+/** Calculate estimated daily and weekly cumulative PM2.5 avoided and CO2 prevented. */
+export function calculateImpactMetrics(actions: ActionItem[]): ImpactMetricsSummary {
   const completed = actions.filter((a) => a.completed);
-
   const totalPmAvoidedUg = completed.reduce((sum, item) => sum + item.impactUgM3, 0);
   const totalCo2SavedKg = completed.reduce((sum, item) => sum + item.co2SavedKg, 0);
-
-  const weeklyPmAvoidedUg = Math.round(totalPmAvoidedUg * 7);
-  const weeklyCo2SavedKg = Number((totalCo2SavedKg * 7).toFixed(1));
 
   return {
     completedCount: completed.length,
     totalCount: actions.length,
     totalPmAvoidedUg: Math.round(totalPmAvoidedUg),
     totalCo2SavedKg: Number(totalCo2SavedKg.toFixed(2)),
-    weeklyPmAvoidedUg,
-    weeklyCo2SavedKg,
-    equivalentCigarettesAvoided: Number((totalPmAvoidedUg / 22).toFixed(1)),
-    carKmEquivalentSaved: Number((totalCo2SavedKg / 0.16).toFixed(1)),
+    weeklyPmAvoidedUg: Math.round(totalPmAvoidedUg * 7),
+    weeklyCo2SavedKg: Number((totalCo2SavedKg * 7).toFixed(1)),
+    equivalentCigarettesAvoided: Number(
+      (totalPmAvoidedUg / EXPOSURE_MODEL.cigarettePm25EquivalentUg).toFixed(1)
+    ),
+    carKmEquivalentSaved: Number(
+      (totalCo2SavedKg / EXPOSURE_MODEL.carCo2KgPerKm).toFixed(1)
+    ),
   };
 }
 
-/**
- * Generate evidence-based default action items scaled directly to live ambient PM2.5
- */
+/** Generate evidence-based default action items scaled directly to live ambient PM2.5. */
 export function generateDefaultActions(
   profile: UserProfile | null,
   currentPm25: number
@@ -138,41 +151,9 @@ export function generateDefaultActions(
   return actions;
 }
 
-const COMMUTE_PM_FACTORS: Record<CommuteMode, number> = {
-  two_wheeler: 1.25,
-  walk_cycle: 1.4,
-  car_cab: 0.8,
-  bus: 0.7,
-  metro_train: 0.3,
-  wfh: 0.25,
-};
-
-const COMMUTE_CO2_FACTORS_KG: Record<CommuteMode, number> = {
-  car_cab: 0.16,
-  two_wheeler: 0.05,
-  bus: 0.035,
-  metro_train: 0.018,
-  walk_cycle: 0,
-  wfh: 0,
-};
-
-const COOKING_PM_SPIKE_UG: Record<CookingFuel, number> = {
-  chulha_biomass_kerosene: 95,
-  lpg: 10,
-  piped_gas: 6,
-  induction_electric: 0,
-};
-
-const COOKING_CO2_KG_DAY: Record<CookingFuel, number> = {
-  chulha_biomass_kerosene: 3.2,
-  lpg: 1.1,
-  piped_gas: 0.8,
-  induction_electric: 0.2,
-};
-
 /**
- * Calculates personal daily inhaled PM2.5 mass (µg) and CO2 footprint (kg):
- * exposure = breathing_rate (m³/hr) × hours × concentration (µg/m³) per micro-environment
+ * Calculate personal daily inhaled PM2.5 mass (µg) and CO2 footprint (kg):
+ * exposure = breathing_rate (m³/hr) × hours × concentration (µg/m³) per micro-environment.
  */
 export function calculateDailyExposure(
   scenario: SimulationScenario,
@@ -180,57 +161,51 @@ export function calculateDailyExposure(
 ): SimulationResult {
   const ambient = Math.max(ambientPm25, 1);
 
-  // 1. Commute Micro-Environment (breathing rate ~0.75 m³/hr)
   const isWfh = scenario.commuteMode === 'wfh';
   const commuteHours = isWfh ? 0 : Math.min(Math.max(scenario.distanceKm / 20, 0.4), 2.5);
   const commuteConc = ambient * COMMUTE_PM_FACTORS[scenario.commuteMode];
-  const maskFactor = scenario.hasN95Commute && !isWfh ? 0.05 : 1.0;
-  const commuteUg = Math.round(commuteHours * 0.75 * commuteConc * maskFactor);
+  const maskFactor = scenario.hasN95Commute && !isWfh ? EXPOSURE_MODEL.n95PenetrationFactor : 1.0;
+  const commuteUg = Math.round(
+    commuteHours * EXPOSURE_MODEL.commuteBreathingRateM3Hr * commuteConc * maskFactor
+  );
 
   const roundTripKm = isWfh ? 0 : scenario.distanceKm * 2;
   const commuteCo2Kg = Number(
     (roundTripKm * COMMUTE_CO2_FACTORS_KG[scenario.commuteMode]).toFixed(2)
   );
 
-  // 2. Outdoor Exposure (1.5 hrs/day, breathing rate ~0.8 m³/hr)
-  const outdoorHours = 1.5;
-  const outdoorUg = Math.round(outdoorHours * 0.8 * ambient);
+  const outdoorUg = Math.round(
+    EXPOSURE_MODEL.outdoorHoursPerDay * EXPOSURE_MODEL.outdoorBreathingRateM3Hr * ambient
+  );
 
-  // 3. Indoor Micro-Environments (remaining hours split between home & work/school, ~0.55 m³/hr)
-  const remainingHours = Math.max(18, 24 - commuteHours - outdoorHours);
-  const homeHours = 15;
+  const remainingHours = Math.max(18, 24 - commuteHours - EXPOSURE_MODEL.outdoorHoursPerDay);
+  const homeHours = EXPOSURE_MODEL.homeHoursPerDay;
   const workHours = Math.max(0, remainingHours - homeHours);
 
-  const homeInfiltration = scenario.hasDiyBoxFan ? 0.22 : 0.65;
-  const dustResuspension = scenario.hasWetMopping ? 0 : ambient * 0.18;
-  const cookingSpike = COOKING_PM_SPIKE_UG[scenario.cookingFuel];
-  const homeConc = ambient * homeInfiltration + dustResuspension + cookingSpike;
-  const homeUg = Math.round(homeHours * 0.55 * homeConc);
+  const homeInfiltration = scenario.hasDiyBoxFan
+    ? EXPOSURE_MODEL.filteredInfiltrationFactor
+    : EXPOSURE_MODEL.unfilteredInfiltrationFactor;
+  const dustResuspension = scenario.hasWetMopping
+    ? 0
+    : ambient * EXPOSURE_MODEL.drySweepingResuspensionFactor;
+  const homeConc =
+    ambient * homeInfiltration + dustResuspension + COOKING_PM_SPIKE_UG[scenario.cookingFuel];
+  const homeUg = Math.round(homeHours * EXPOSURE_MODEL.indoorBreathingRateM3Hr * homeConc);
 
-  const workConc = ambient * 0.5;
-  const workUg = Math.round(workHours * 0.55 * workConc) + outdoorUg;
+  const workConc = ambient * EXPOSURE_MODEL.workInfiltrationFactor;
+  const workUg =
+    Math.round(workHours * EXPOSURE_MODEL.indoorBreathingRateM3Hr * workConc) + outdoorUg;
 
   const cookingCo2Kg = COOKING_CO2_KG_DAY[scenario.cookingFuel];
 
-  const totalPm25IntakeUg = commuteUg + homeUg + workUg;
-  const totalCo2Kg = Number((commuteCo2Kg + cookingCo2Kg).toFixed(2));
-
   return {
-    dailyPm25IntakeUg: totalPm25IntakeUg,
-    dailyCo2Kg: totalCo2Kg,
-    breakdown: {
-      commuteUg,
-      homeUg,
-      workUg,
-      commuteCo2Kg,
-      cookingCo2Kg,
-    },
+    dailyPm25IntakeUg: commuteUg + homeUg + workUg,
+    dailyCo2Kg: Number((commuteCo2Kg + cookingCo2Kg).toFixed(2)),
+    breakdown: { commuteUg, homeUg, workUg, commuteCo2Kg, cookingCo2Kg },
   };
 }
 
-/**
- * Compare current habits vs. what-if simulated choices
- */
+/** Compare baseline household habits against simulated "What-If" interventions. */
 export function simulateWhatIfComparison(
   profile: UserProfile | null,
   scenario: SimulationScenario,
@@ -267,6 +242,8 @@ export function simulateWhatIfComparison(
     percentPmReduction,
     diffCo2Kg,
     percentCo2Reduction,
-    cigarettesAvoided: Number((diffPm25Ug / 22).toFixed(1)),
+    cigarettesAvoided: Number(
+      (diffPm25Ug / EXPOSURE_MODEL.cigarettePm25EquivalentUg).toFixed(1)
+    ),
   };
 }
